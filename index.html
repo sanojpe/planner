@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2027 planner: Japan and Sri Lanka holidays</title>
+<style>
+:root{--bg:#f3f5f8;--card:#fff;--ink:#1b2430;--mute:#697586;--line:#d8dee6;--jp:#c8102e;--lk:#f2b01e;--me:#1769aa;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#12171e;--card:#1b222c;--ink:#e8edf3;--mute:#9aa6b5;--line:#2d3744;--me:#62b0ee;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+main{max-width:1280px;margin:auto;padding:20px;display:grid;grid-template-columns:1fr 320px;gap:20px}
+header{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:baseline}
+h1{margin:0;font-size:2.2rem}
+h2{margin:0 0 8px;font-size:1rem}
+.key span{margin-right:16px}
+.key i{display:inline-block;width:12px;height:12px;margin-right:6px;border-radius:3px}
+#cal{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;align-content:start}
+section,aside>div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.days small{color:var(--mute)}
+button,input{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 10px;cursor:pointer}
+.d{position:relative;border:0;padding:0;height:34px;background:none}
+.we{color:var(--mute)}
+.jp{background:var(--jp);color:#fff;font-weight:700}
+.lk{box-shadow:inset 0 -5px 0 var(--lk)}
+.has::after{content:"";position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:50%;background:var(--me);border:1px solid #fff}
+.sel{outline:3px solid var(--me);outline-offset:-1px}
+.today{text-decoration:underline}
+:focus-visible{outline:3px solid var(--me)}
+aside{position:sticky;top:12px;align-self:start;display:grid;gap:12px;max-height:calc(100vh - 24px);overflow:auto}
+ul{list-style:none;margin:8px 0;padding:0}
+li{display:flex;gap:8px;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--line)}
+li button{border:0;padding:0;text-align:left}
+.done{text-decoration:line-through;color:var(--mute)}
+form{display:flex;gap:6px}
+form input{flex:1;min-width:0;cursor:text}
+@media(max-width:800px){main{grid-template-columns:1fr;padding:12px}aside{position:static;max-height:none;order:-1}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>2027 planner</h1>
+<div class="key"><span><i style="background:var(--jp)"></i>Japan holiday</span><span><i style="background:var(--lk)"></i>Sri Lanka bank holiday</span><span><i style="background:var(--me);border-radius:50%"></i>Your plan</span></div>
+</header>
+<div id="cal"></div>
+<aside>
+<div>
+<h2 id="title"></h2>
+<div id="hol"></div>
+<ul id="list"></ul>
+<form id="add"><input id="text" placeholder="Add a plan" aria-label="Add a plan" required><button>Add</button></form>
+</div>
+<div><h2>Upcoming holidays and plans</h2><ul id="next"></ul></div>
+<div><h2>Backup</h2><button id="save">Export plans</button> <button id="load">Import plans</button><input type="file" id="file" accept=".json" hidden><div id="msg" role="status"></div></div>
+</aside>
+</main>
+<script>
+const JP={"01-01":"New Year’s Day","01-11":"Coming of Age Day","02-11":"National Foundation Day","02-23":"Emperor’s Birthday","03-21":"Vernal Equinox Day","03-22":"Vernal Equinox Day (observed)","04-29":"Shōwa Day","05-03":"Constitution Memorial Day","05-04":"Greenery Day","05-05":"Children’s Day","07-19":"Marine Day","08-11":"Mountain Day","09-20":"Respect for the Aged Day","09-23":"Autumnal Equinox Day","10-11":"Sports Day","11-03":"Culture Day","11-23":"Labor Thanksgiving Day"};
+const LK={"01-15":"Tamil Thai Pongal","01-22":"Duruthu Poya","02-04":"Independence Day","02-20":"Navam Poya","03-06":"Maha Shivarathri","03-10":"Id-ul-Fitr","03-22":"Medin Poya","03-26":"Good Friday","04-13":"Day before Sinhala and Tamil New Year","04-14":"Sinhala and Tamil New Year","04-20":"Bak Poya","05-01":"May Day","05-17":"Id-ul-Alha","05-19":"Vesak Poya","05-20":"Day after Vesak","06-18":"Poson Poya","07-18":"Esala Poya","08-15":"Milad-un-Nabi","08-16":"Nikini Poya","09-15":"Binara Poya","10-15":"Vap Poya","10-28":"Deepavali","11-13":"Il Poya","12-13":"Unduvap Poya","12-25":"Christmas Day"};
+const KEY="planner2027",$=id=>document.getElementById(id),pad=n=>String(n).padStart(2,"0");
+let plans={};
+try{plans=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+const now=new Date(),today=pad(now.getMonth()+1)+"-"+pad(now.getDate()),in27=now.getFullYear()===2027;
+let sel=in27?today:"01-01";
+const date=k=>new Date(2027,k.slice(0,2)-1,+k.slice(3));
+const nice=k=>date(k).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"});
+function store(){try{localStorage.setItem(KEY,JSON.stringify(plans))}catch(e){$("msg").textContent="This browser can’t save. Export your plans before closing."}draw()}
+function el(tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e}
+function draw(){
+  $("cal").replaceChildren(...Array.from({length:12},(_,m)=>{
+    const s=el("section",""),g=el("div","","days");
+    s.append(el("h2",new Date(2027,m).toLocaleString("en",{month:"long"})),g);
+    ["Su","Mo","Tu","We","Th","Fr","Sa"].forEach(d=>g.append(el("small",d)));
+    for(let i=new Date(2027,m,1).getDay();i--;)g.append(el("span",""));
+    for(let d=1;d<=new Date(2027,m+1,0).getDate();d++){
+      const k=pad(m+1)+"-"+pad(d),w=date(k).getDay();
+      const b=el("button",d,"d"+(w%6?"":" we")+(JP[k]?" jp":"")+(LK[k]?" lk":"")+(plans[k]?.length?" has":"")+(k===sel?" sel":"")+(in27&&k===today?" today":""));
+      b.title=[JP[k],LK[k]].filter(Boolean).join(" / ");
+      b.setAttribute("aria-label",nice(k)+" "+b.title);
+      b.onclick=()=>{sel=k;draw()};
+      g.append(b);
+    }
+    return s;
+  }));
+  $("title").textContent=nice(sel)+" 2027";
+  $("hol").replaceChildren(...[JP[sel]&&"Japan: "+JP[sel],LK[sel]&&"Sri Lanka: "+LK[sel]].filter(Boolean).map(t=>el("div",t)));
+  $("list").replaceChildren(...(plans[sel]||[]).map((p,i)=>{
+    const li=el("li",""),t=el("button",p.t,p.done?"done":""),x=el("button","✕");
+    t.title="Mark done";x.setAttribute("aria-label","Delete "+p.t);
+    t.onclick=()=>{p.done=!p.done;store()};
+    x.onclick=()=>{plans[sel].splice(i,1);if(!plans[sel].length)delete plans[sel];store()};
+    li.append(t,x);return li;
+  }));
+  const from=in27?today:"01-01";
+  const keys=[...new Set([...Object.keys(JP),...Object.keys(LK),...Object.keys(plans)])].filter(k=>k>=from).sort().slice(0,8);
+  $("next").replaceChildren(...keys.map(k=>{
+    const li=el("li",""),b=el("button",[JP[k]&&"🇯🇵 "+JP[k],LK[k]&&"🇱🇰 "+LK[k],...(plans[k]||[]).filter(p=>!p.done).map(p=>p.t)].filter(Boolean).join(", ")||"Done");
+    b.onclick=()=>{sel=k;draw()};
+    li.append(el("span",nice(k)),b);return li;
+  }));
+}
+$("add").onsubmit=e=>{e.preventDefault();const t=$("text").value.trim();if(!t)return;(plans[sel]=plans[sel]||[]).push({t,done:false});$("text").value="";store()};
+$("save").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(plans)],{type:"application/json"}));a.download="planner-2027-backup.json";a.click()};
+$("load").onclick=()=>$("file").click();
+$("file").onchange=async e=>{try{
+  const data=JSON.parse(await e.target.files[0].text());
+  if(!Object.values(data).every(Array.isArray))throw 0;
+  plans=data;$("msg").textContent="Plans imported.";store();
+}catch(err){$("msg").textContent="Choose a backup file exported from this planner."}e.target.value=""};
+draw();
+</script>
+</body>
+</html>
